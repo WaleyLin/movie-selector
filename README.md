@@ -132,4 +132,4 @@ Pull requests welcome. For major changes, open an issue first.
 
 ## License
 
-MIT © [Your Name]
+MIT © Waley Lin
