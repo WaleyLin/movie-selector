@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Reel Decider</title>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0D0D0D;
+      --bg2: #111;
+      --bg3: #1A1A1A;
+      --border: #1E1E1E;
+      --border2: #2A2A2A;
+      --text: #F5F0E8;
+      --muted: #555;
+      --gold: #C9A84C;
+      --gold-glow: #C9A84C33;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Playfair Display', Georgia, serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Film grain */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='1'/%3E%3C/svg%3E");
+      opacity: 0.035;
+      pointer-events: none;
+      z-index: 999;
+    }
+
+    /* Header */
+    header {
+      border-bottom: 1px solid #222;
+      padding: 28px 32px 20px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .header-label {
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.25em;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    h1 {
+      font-size: clamp(28px, 5vw, 48px);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      line-height: 1;
+    }
+
+    h1 em {
+      font-style: italic;
+      color: var(--gold);
+    }
+
+    .btn-add {
+      background: transparent;
+      border: 1px solid var(--gold);
+      color: var(--gold);
+      padding: 10px 22px;
+      border-radius: 2px;
+      cursor: pointer;
+      font-size: 13px;
+      letter-spacing: 0.1em;
+      font-family: 'DM Mono', monospace;
+      transition: all 0.2s;
+      white-space: nowrap;
+    }
+
+    .btn-add:hover, .btn-add.active {
+      background: var(--gold);
+      color: var(--bg);
+    }
+
+    /* Add Form */
+    #add-form {
+      background: var(--bg2);
+      border-bottom: 1px solid #222;
+      padding: 24px 32px;
+      display: none;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      animation: slideDown 0.2s ease;
+    }
+
+    #add-form.open { display: flex; }
+
+    @keyframes slideDown {
+      from { opacity: 0; transform: translateY(-8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .form-group { flex: 1 1 200px; }
+
+    .form-label {
+      display: block;
+      font-family: 'DM Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.2em;
+      color: var(--muted);
+      margin-bottom: 6px;
+      text-transform: uppercase;
+    }
+
+    .form-input, .form-select {
+      width: 100%;
+      background: var(--bg3);
+      border: 1px solid #333;
+      color: var(--text);
+      padding: 10px 14px;
+      border-radius: 2px;
+      font-size: 15px;
+      font-family: 'Playfair Display', serif;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .form-input:focus, .form-select:focus {
+      border-color: var(--gold);
+    }
+
+    .form-select option { background: var(--bg3); }
+
+    .btn-submit {
+      background: #222;
+      border: none;
+      color: #444;
+      padding: 10px 28px;
+      border-radius: 2px;
+      cursor: not-allowed;
+      font-size: 13px;
+      letter-spacing: 0.1em;
+      font-family: 'DM Mono', monospace;
+      font-weight: 600;
+      transition: all 0.2s;
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+
+    .btn-submit.ready {
+      background: var(--gold);
+      color: var(--bg);
+      cursor: pointer;
+    }
+
+    /* Main layout */
+    .main {
+      display: flex;
+      min-height: calc(100vh - 120px);
+      flex-wrap: wrap;
+    }
+
+    /* Left panel */
+    .panel-list {
+      flex: 1 1 300px;
+      border-right: 1px solid #1A1A1A;
+      padding: 24px 32px;
+      max-height: calc(100vh - 120px);
+      overflow-y: auto;
+    }
+
+    .panel-list::-webkit-scrollbar { width: 4px; }
+    .panel-list::-webkit-scrollbar-track { background: transparent; }
+    .panel-list::-webkit-scrollbar-thumb { background: #2A2A2A; border-radius: 2px; }
+
+    .list-header {
+      font-family: 'DM Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.2em;
+      color: #555;
+      text-transform: uppercase;
+      margin-bottom: 16px;
+    }
+
+    .empty-state {
+      color: #333;
+      font-size: 14px;
+      line-height: 1.8;
+      margin-top: 40px;
+      text-align: center;
+    }
+
+    .empty-icon { font-size: 40px; margin-bottom: 12px; }
+
+    .movie-list { display: flex; flex-direction: column; gap: 8px; }
+
+    .movie-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 2px;
+      transition: all 0.15s;
+      gap: 8px;
+      cursor: default;
+    }
+
+    .movie-item:hover { border-color: #2A2A2A; }
+    .movie-item.highlighted { background: #1E1A10; border-color: var(--gold); }
+
+    .movie-item-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      overflow: hidden;
+    }
+
+    .movie-emoji { font-size: 16px; flex-shrink: 0; }
+
+    .movie-title {
+      font-size: 14px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .movie-item-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .genre-tag {
+      font-family: 'DM Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      padding: 2px 8px;
+      border-radius: 2px;
+      text-transform: uppercase;
+    }
+
+    .btn-remove {
+      background: none;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 14px;
+      padding: 0;
+      line-height: 1;
+      display: none;
+    }
+
+    .movie-item:hover .btn-remove { display: block; }
+    .btn-remove:hover { color: #ff4d4d; }
+
+    /* Right panel */
+    .panel-picker {
+      flex: 2 1 360px;
+      padding: 32px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 32px;
+    }
+
+    /* Genre filters */
+    .genre-filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+      max-width: 520px;
+    }
+
+    .genre-pill {
+      background: transparent;
+      border: 1px solid var(--border2);
+      color: var(--muted);
+      padding: 6px 16px;
+      border-radius: 2px;
+      cursor: pointer;
+      font-size: 12px;
+      letter-spacing: 0.1em;
+      font-family: 'DM Mono', monospace;
+      transition: all 0.15s;
+    }
+
+    .genre-pill.active {
+      border-color: transparent;
+      color: var(--bg);
+    }
+
+    /* Pick button */
+    .btn-pick {
+      background: #1A1A1A;
+      border: none;
+      color: #333;
+      padding: 20px 52px;
+      border-radius: 2px;
+      cursor: not-allowed;
+      font-size: clamp(16px, 3vw, 22px);
+      letter-spacing: 0.05em;
+      font-family: 'Playfair Display', serif;
+      font-weight: 700;
+      transition: all 0.2s;
+    }
+
+    .btn-pick.ready {
+      background: var(--gold);
+      color: var(--bg);
+      cursor: pointer;
+      box-shadow: 0 0 40px var(--gold-glow);
+    }
+
+    .btn-pick.ready:hover {
+      transform: scale(1.02);
+    }
+
+    .btn-pick.spinning {
+      transform: scale(0.97);
+    }
+
+    /* Result card */
+    #result-card {
+      text-align: center;
+      padding: 32px 40px;
+      background: #0F0F0F;
+      border-radius: 4px;
+      max-width: 400px;
+      width: 100%;
+      display: none;
+      animation: reveal 0.4s ease;
+    }
+
+    @keyframes reveal {
+      from { opacity: 0; transform: scale(0.95); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    @keyframes pulse {
+      from { opacity: 0.7; }
+      to { opacity: 1; }
+    }
+
+    #result-card.spinning-anim { animation: pulse 0.1s ease infinite alternate; }
+
+    .result-emoji { font-size: 48px; margin-bottom: 12px; }
+
+    .result-label {
+      font-family: 'DM Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.25em;
+      color: #555;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .result-title {
+      font-size: clamp(20px, 4vw, 30px);
+      font-weight: 400;
+      letter-spacing: -0.01em;
+      margin-bottom: 12px;
+      line-height: 1.2;
+    }
+
+    .result-genre {
+      display: inline-block;
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.15em;
+      padding: 4px 14px;
+      border-radius: 2px;
+      text-transform: uppercase;
+    }
+
+    .btn-again {
+      margin-top: 20px;
+      background: transparent;
+      border: 1px solid var(--border2);
+      color: var(--muted);
+      padding: 8px 20px;
+      border-radius: 2px;
+      cursor: pointer;
+      font-size: 12px;
+      letter-spacing: 0.1em;
+      font-family: 'DM Mono', monospace;
+      transition: all 0.15s;
+    }
+
+    .btn-again:hover { border-color: var(--gold); color: var(--gold); }
+
+    .pool-counter {
+      font-family: 'DM Mono', monospace;
+      color: #2A2A2A;
+      font-size: 13px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div>
+      <div class="header-label">🎬 The Reel Decider</div>
+      <h1>What are we<br /><em>watching?</em></h1>
+    </div>
+    <button class="btn-add" id="toggleAddBtn" onclick="toggleForm()">+ Add Movie</button>
+  </header>
+
+  <div id="add-form">
+    <div class="form-group">
+      <label class="form-label">Movie Title</label>
+      <input class="form-input" id="titleInput" type="text" placeholder="e.g. Inception" oninput="checkForm()" onkeydown="if(event.key==='Enter') addMovie()" />
+    </div>
+    <div class="form-group">
+      <label class="form-label">Genre</label>
+      <select class="form-select" id="genreSelect" onchange="checkForm()">
+        <option value="">Select genre…</option>
+      </select>
+    </div>
+    <button class="btn-submit" id="submitBtn" onclick="addMovie()">Add →</button>
+  </div>
+
+  <div class="main">
+    <div class="panel-list">
+      <div class="list-header" id="listHeader">Your List — 0 films</div>
+      <div id="emptyState" class="empty-state">
+        <div class="empty-icon">🎞️</div>
+        No movies yet.<br />Add some to get started.
+      </div>
+      <div class="movie-list" id="movieList"></div>
+    </div>
+
+    <div class="panel-picker">
+      <div class="genre-filters" id="genreFilters"></div>
+      <button class="btn-pick" id="pickBtn" onclick="pickRandom()">No movies added yet</button>
+      <div id="result-card">
+        <div class="result-emoji" id="resultEmoji"></div>
+        <div class="result-label">Tonight's pick</div>
+        <div class="result-title" id="resultTitle"></div>
+        <span class="result-genre" id="resultGenre"></span>
+        <div><button class="btn-again" id="pickAgainBtn" onclick="pickRandom()">Pick again ↻</button></div>
+      </div>
+      <div class="pool-counter" id="poolCounter"></div>
+    </div>
+  </div>
+
+  <script>
+    const GENRES = ["Action","Comedy","Drama","Horror","Sci-Fi","Romance","Thriller","Animation","Documentary","Fantasy","Mystery","Adventure"];
+    const GENRE_COLORS = {
+      Action:"#FF4D4D", Comedy:"#FFD93D", Drama:"#A78BFA", Horror:"#888",
+      "Sci-Fi":"#00C9FF", Romance:"#FF6B9D", Thriller:"#FF8C00",
+      Animation:"#43E97B", Documentary:"#8EC5FC", Fantasy:"#C471ED",
+      Mystery:"#9B8EC5", Adventure:"#F7971E"
+    };
+    const GENRE_EMOJI = {
+      Action:"💥", Comedy:"😂", Drama:"🎭", Horror:"👻", "Sci-Fi":"🚀",
+      Romance:"💕", Thriller:"😱", Animation:"✨", Documentary:"📽️",
+      Fantasy:"🧙", Mystery:"🔍", Adventure:"🗺️"
+    };
+
+    let movies = [];
+    let filterGenre = "Any";
+    let currentPick = null;
+    let spinning = false;
+    let spinInterval = null;
+
+    // Populate genre select
+    const sel = document.getElementById('genreSelect');
+    GENRES.forEach(g => {
+      const opt = document.createElement('option');
+      opt.value = g;
+      opt.textContent = GENRE_EMOJI[g] + ' ' + g;
+      sel.appendChild(opt);
+    });
+
+    function toggleForm() {
+      const form = document.getElementById('add-form');
+      const btn = document.getElementById('toggleAddBtn');
+      const open = form.classList.toggle('open');
+      btn.textContent = open ? '✕ Cancel' : '+ Add Movie';
+      btn.classList.toggle('active', open);
+      if (open) setTimeout(() => document.getElementById('titleInput').focus(), 50);
+    }
+
+    function checkForm() {
+      const t = document.getElementById('titleInput').value.trim();
+      const g = document.getElementById('genreSelect').value;
+      const btn = document.getElementById('submitBtn');
+      btn.classList.toggle('ready', !!(t && g));
+    }
+
+    function addMovie() {
+      const title = document.getElementById('titleInput').value.trim();
+      const genre = document.getElementById('genreSelect').value;
+      if (!title || !genre) return;
+      movies.push({ id: Date.now(), title, genre });
+      document.getElementById('titleInput').value = '';
+      document.getElementById('genreSelect').value = '';
+      checkForm();
+      toggleForm();
+      currentPick = null;
+      render();
+    }
+
+    function removeMovie(id) {
+      movies = movies.filter(m => m.id !== id);
+      if (currentPick?.id === id) {
+        currentPick = null;
+        document.getElementById('result-card').style.display = 'none';
+      }
+      render();
+    }
+
+    function setFilter(g) {
+      filterGenre = g;
+      render();
+    }
+
+    function getPool() {
+      return filterGenre === "Any" ? movies : movies.filter(m => m.genre === filterGenre);
+    }
+
+    function pickRandom() {
+      const pool = getPool();
+      if (!pool.length || spinning) return;
+      spinning = true;
+      currentPick = null;
+      const card = document.getElementById('result-card');
+      card.style.display = 'block';
+      card.classList.add('spinning-anim');
+      document.getElementById('pickAgainBtn').style.display = 'none';
+      document.getElementById('pickBtn').classList.add('spinning');
+      document.getElementById('pickBtn').textContent = 'Picking…';
+
+      let count = 0;
+      const max = 18;
+      spinInterval = setInterval(() => {
+        const pick = pool[Math.floor(Math.random() * pool.length)];
+        showResult(pick, true);
+        count++;
+        if (count >= max) {
+          clearInterval(spinInterval);
+          spinning = false;
+          const final = pool[Math.floor(Math.random() * pool.length)];
+          currentPick = final;
+          showResult(final, false);
+          card.classList.remove('spinning-anim');
+          card.style.animation = 'none';
+          card.offsetHeight; // reflow
+          card.style.animation = 'reveal 0.4s ease';
+          document.getElementById('pickAgainBtn').style.display = 'inline-block';
+          document.getElementById('pickBtn').classList.remove('spinning');
+          updatePickBtn();
+          renderList();
+        }
+      }, 85);
+    }
+
+    function showResult(movie, isSpinning) {
+      const color = GENRE_COLORS[movie.genre] || '#C9A84C';
+      const card = document.getElementById('result-card');
+      card.style.border = `1px solid ${color}44`;
+      card.style.boxShadow = isSpinning ? 'none' : `0 0 60px ${color}15`;
+      document.getElementById('resultEmoji').textContent = GENRE_EMOJI[movie.genre];
+      document.getElementById('resultTitle').textContent = movie.title;
+      const genreEl = document.getElementById('resultGenre');
+      genreEl.textContent = movie.genre;
+      genreEl.style.background = color + '22';
+      genreEl.style.color = color;
+      genreEl.style.border = `1px solid ${color}44`;
+    }
+
+    function updatePickBtn() {
+      const pool = getPool();
+      const btn = document.getElementById('pickBtn');
+      if (pool.length === 0) {
+        btn.classList.remove('ready');
+        btn.textContent = movies.length === 0 ? 'No movies added yet' : `No ${filterGenre} movies`;
+      } else {
+        btn.classList.add('ready');
+        btn.textContent = `🎲 Pick ${filterGenre === 'Any' ? 'Any' : 'a ' + filterGenre} Movie`;
+      }
+    }
+
+    function renderList() {
+      const list = document.getElementById('movieList');
+      const empty = document.getElementById('emptyState');
+      document.getElementById('listHeader').textContent = `Your List — ${movies.length} film${movies.length !== 1 ? 's' : ''}`;
+
+      if (movies.length === 0) {
+        empty.style.display = 'block';
+        list.innerHTML = '';
+        return;
+      }
+      empty.style.display = 'none';
+      list.innerHTML = movies.map(m => {
+        const color = GENRE_COLORS[m.genre] || '#C9A84C';
+        const highlighted = currentPick?.id === m.id ? ' highlighted' : '';
+        return `
+          <div class="movie-item${highlighted}">
+            <div class="movie-item-left">
+              <span class="movie-emoji">${GENRE_EMOJI[m.genre]}</span>
+              <span class="movie-title">${m.title}</span>
+            </div>
+            <div class="movie-item-right">
+              <span class="genre-tag" style="background:${color}22;color:${color};border:1px solid ${color}44">${m.genre}</span>
+              <button class="btn-remove" onclick="removeMovie(${m.id})" title="Remove">✕</button>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function renderFilters() {
+      const availableGenres = [...new Set(movies.map(m => m.genre))];
+      const container = document.getElementById('genreFilters');
+      const all = ["Any", ...availableGenres];
+      container.innerHTML = all.map(g => {
+        const active = filterGenre === g ? ' active' : '';
+        const color = g === "Any" ? '#C9A84C' : (GENRE_COLORS[g] || '#C9A84C');
+        const style = filterGenre === g
+          ? `background:${color};color:#0D0D0D;border-color:transparent`
+          : '';
+        return `<button class="genre-pill${active}" style="${style}" onclick="setFilter('${g}')">${g === 'Any' ? '🎲 Any Genre' : GENRE_EMOJI[g] + ' ' + g}</button>`;
+      }).join('');
+    }
+
+    function renderCounter() {
+      const counter = document.getElementById('poolCounter');
+      const pool = getPool();
+      if (movies.length > 0 && !currentPick && !spinning) {
+        counter.textContent = `${pool.length} film${pool.length !== 1 ? 's' : ''} in the pool`;
+      } else {
+        counter.textContent = '';
+      }
+    }
+
+    function render() {
+      renderList();
+      renderFilters();
+      updatePickBtn();
+      renderCounter();
+    }
+
+    render();
+  </script>
+</body>
+</html>
